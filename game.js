@@ -112,6 +112,8 @@ let tutorialStep = 0;
 let audioContext = null;
 let deferredInstallPrompt = null;
 let saveQueued = false;
+let pointerDrag = null;
+let suppressTileClick = { id: null, until: 0 };
 
 function makeTile(source) {
   const def = TILE_DEFS[source];
@@ -242,6 +244,8 @@ function initBoard() {
       cell.setAttribute("aria-label", `ช่อง ${String.fromCharCode(65 + col)}${row + 1}${bonus ? ` โบนัส ${BONUS_LABEL[bonus]}` : ""}`);
       cell.addEventListener("click", onCellClick);
       cell.addEventListener("dragover", event => event.preventDefault());
+      cell.addEventListener("dragenter", onCellDragEnter);
+      cell.addEventListener("dragleave", onCellDragLeave);
       cell.addEventListener("drop", onCellDrop);
       els.board.appendChild(cell);
     }
@@ -264,13 +268,14 @@ function makeTileElement(tile, context) {
   button.type = "button";
   button.className = `tile ${tileClass(tile)}${multi ? " multi" : ""}${isSelected ? " selected" : ""}${isExchangeSelected ? " exchange-selected" : ""}`;
   button.dataset.tileId = tile.id;
-  button.draggable = context === "rack" && state.mode === "play";
+  button.draggable = context === "rack" && state.mode === "play" && !window.PointerEvent;
   button.setAttribute("role", "option");
   button.setAttribute("aria-label", `เบี้ย ${tile.display} ${tile.points} แต้ม`);
   button.innerHTML = `${tile.source === "◇" ? '<span class="tile-wild-mark">W</span>' : ""}<span class="tile-value">${escapeHtml(tile.display)}</span><span class="tile-point">${tile.points}</span>`;
 
   button.addEventListener("click", event => {
     event.stopPropagation();
+    if (suppressTileClick.id === tile.id && Date.now() < suppressTileClick.until) return;
     if (state.gameOver) return;
     if (context === "committed") return;
     if (context === "pending") return returnPendingToRackById(tile.id);
@@ -282,10 +287,147 @@ function makeTileElement(tile, context) {
     if (state.mode !== "play") return event.preventDefault();
     event.dataTransfer.setData("text/plain", tile.id);
     event.dataTransfer.effectAllowed = "move";
+    if (event.dataTransfer.setDragImage) {
+      event.dataTransfer.setDragImage(button, button.offsetWidth / 2, button.offsetHeight / 2);
+    }
     state.selectedTileId = tile.id;
   });
 
+  if (context === "rack") {
+    button.addEventListener("pointerdown", event => beginPointerDrag(event, tile, button));
+  }
+
   return button;
+}
+
+function beginPointerDrag(event, tile, source) {
+  if (!window.PointerEvent || state.gameOver || state.mode !== "play") return;
+  if (event.pointerType === "mouse" && event.button !== 0) return;
+
+  pointerDrag = {
+    id: tile.id,
+    tile,
+    source,
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    x: event.clientX,
+    y: event.clientY,
+    dragging: false,
+    ghost: null,
+    targetCell: null
+  };
+
+  source.setPointerCapture?.(event.pointerId);
+  source.addEventListener("pointermove", onPointerDragMove);
+  source.addEventListener("pointerup", onPointerDragEnd, { once: true });
+  source.addEventListener("pointercancel", onPointerDragCancel, { once: true });
+}
+
+function onPointerDragMove(event) {
+  if (!pointerDrag || event.pointerId !== pointerDrag.pointerId) return;
+
+  pointerDrag.x = event.clientX;
+  pointerDrag.y = event.clientY;
+  const moved = Math.hypot(pointerDrag.x - pointerDrag.startX, pointerDrag.y - pointerDrag.startY);
+  if (!pointerDrag.dragging && moved < 7) return;
+
+  if (!pointerDrag.dragging) startPointerDragGhost();
+  event.preventDefault();
+  movePointerDragGhost(pointerDrag.x, pointerDrag.y);
+  updateDropTarget(pointerDrag.x, pointerDrag.y);
+}
+
+function startPointerDragGhost() {
+  if (!pointerDrag) return;
+  pointerDrag.dragging = true;
+  pointerDrag.source.classList.add("dragging-source");
+  state.selectedTileId = pointerDrag.id;
+  els.selectedLabel.textContent = pointerDrag.tile.display;
+
+  const rect = pointerDrag.source.getBoundingClientRect();
+  const ghost = pointerDrag.source.cloneNode(true);
+  ghost.classList.add("drag-ghost");
+  ghost.classList.remove("selected", "dragging-source");
+  ghost.style.width = `${rect.width}px`;
+  ghost.style.height = `${rect.height}px`;
+  document.body.appendChild(ghost);
+  pointerDrag.ghost = ghost;
+  movePointerDragGhost(pointerDrag.x, pointerDrag.y);
+  setStatus("ลากเบี้ยไปวางบนช่องที่ต้องการ — ระบบจะล็อกกลางช่องให้");
+}
+
+function movePointerDragGhost(x, y) {
+  if (!pointerDrag?.ghost) return;
+  const rect = pointerDrag.ghost.getBoundingClientRect();
+  pointerDrag.ghost.style.transform = `translate3d(${x - rect.width / 2}px, ${y - rect.height / 2}px, 0)`;
+}
+
+function updateDropTarget(x, y) {
+  const cell = cellFromPoint(x, y);
+  if (cell === pointerDrag?.targetCell) return;
+  clearDropTarget();
+  pointerDrag.targetCell = cell;
+  if (!cell) return;
+  const row = Number(cell.dataset.row);
+  const col = Number(cell.dataset.col);
+  cell.classList.add(state.board[row][col] ? "drop-invalid" : "drop-target");
+}
+
+async function onPointerDragEnd(event) {
+  if (!pointerDrag || event.pointerId !== pointerDrag.pointerId) return;
+  const drag = pointerDrag;
+  cleanupPointerDrag({ keepSelection: drag.dragging });
+
+  if (!drag.dragging) return;
+  event.preventDefault();
+  suppressTileClick = { id: drag.id, until: Date.now() + 450 };
+
+  const cell = cellFromPoint(event.clientX, event.clientY) || drag.targetCell;
+  if (!cell) {
+    state.selectedTileId = null;
+    render();
+    return setStatus("ปล่อยนอกกระดาน — เบี้ยยังอยู่บนแท่น", true);
+  }
+
+  const row = Number(cell.dataset.row);
+  const col = Number(cell.dataset.col);
+  if (state.board[row][col]) {
+    state.selectedTileId = null;
+    render();
+    return setStatus("ช่องปลายทางไม่ว่าง", true);
+  }
+
+  state.selectedTileId = drag.id;
+  await placeSelectedTile(row, col);
+}
+
+function onPointerDragCancel(event) {
+  if (!pointerDrag || event.pointerId !== pointerDrag.pointerId) return;
+  cleanupPointerDrag();
+  state.selectedTileId = null;
+  render();
+}
+
+function cleanupPointerDrag({ keepSelection = false } = {}) {
+  if (!pointerDrag) return;
+  pointerDrag.source.classList.remove("dragging-source");
+  pointerDrag.source.removeEventListener("pointermove", onPointerDragMove);
+  pointerDrag.ghost?.remove();
+  clearDropTarget();
+  if (!keepSelection) state.selectedTileId = null;
+  pointerDrag = null;
+}
+
+function cellFromPoint(x, y) {
+  const element = document.elementFromPoint(x, y);
+  return element?.closest?.(".cell") ?? null;
+}
+
+function clearDropTarget() {
+  document.querySelectorAll(".cell.drop-target, .cell.drop-invalid").forEach(cell => {
+    cell.classList.remove("drop-target", "drop-invalid");
+  });
 }
 
 function render() {
@@ -348,8 +490,22 @@ async function onCellClick(event) {
   else await placeSelectedTile(row, col);
 }
 
+function onCellDragEnter(event) {
+  event.preventDefault();
+  if (state.gameOver || state.mode !== "play") return;
+  const cell = event.currentTarget;
+  const row = Number(cell.dataset.row);
+  const col = Number(cell.dataset.col);
+  cell.classList.add(state.board[row][col] ? "drop-invalid" : "drop-target");
+}
+
+function onCellDragLeave(event) {
+  event.currentTarget.classList.remove("drop-target", "drop-invalid");
+}
+
 async function onCellDrop(event) {
   event.preventDefault();
+  event.currentTarget.classList.remove("drop-target", "drop-invalid");
   if (state.gameOver || state.mode !== "play") return;
   const row = Number(event.currentTarget.dataset.row);
   const col = Number(event.currentTarget.dataset.col);
