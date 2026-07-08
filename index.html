@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f9efe7">
+  <title>A-Math Solo — Pastel Practice</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="soft-bg" aria-hidden="true">
+    <span></span><span></span><span></span>
+  </div>
+
+  <main class="app-shell">
+    <header class="hero-card">
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true">∑</div>
+        <div>
+          <p class="eyebrow">SOLO PRACTICE</p>
+          <h1>A‑Math <em>Pastel</em></h1>
+          <p class="hero-copy">ฝึกวางสมการคนเดียวแบบเบา ๆ น่ารัก แต่ตรวจคำตอบจริงจัง</p>
+        </div>
+      </div>
+
+      <div class="hero-stats" aria-label="สถานะเกม">
+        <div class="stat-pill">
+          <span>คะแนน</span>
+          <strong><b id="playerScore">0</b></strong>
+        </div>
+        <div class="stat-pill">
+          <span>ตาที่</span>
+          <strong id="turnNumber">01</strong>
+        </div>
+        <div class="stat-pill">
+          <span>ในถุง</span>
+          <strong id="bagCount">—</strong>
+        </div>
+        <div class="stat-pill timer-stat" title="เวลาที่เหลือในตานี้">
+          <span>เวลา</span>
+          <strong id="turnTimer">∞</strong>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="installButton" class="chip-button" type="button" hidden>ติดตั้งแอป</button>
+        <button id="settingsButton" class="round-button" type="button" aria-label="ตั้งค่า">⚙</button>
+        <button id="rulesButton" class="round-button" type="button" aria-label="ดูกติกา">?</button>
+        <button id="newGameButton" class="chip-button accent" type="button">เริ่มใหม่</button>
+      </div>
+    </header>
+
+    <section class="solo-strip" aria-label="ผู้เล่น">
+      <article class="solo-player-card">
+        <span class="avatar" aria-hidden="true">✦</span>
+        <div>
+          <p class="eyebrow">PLAYER</p>
+          <strong id="playerName">นักคำนวณ</strong>
+          <small id="gameModeLabel">เล่นคนเดียว</small>
+        </div>
+      </article>
+      <article class="mini-help">
+        <b>วิธีเล่นเร็ว:</b>
+        <span>คลิกเบี้ย → คลิกช่อง / ลากไปวาง / กด Enter เพื่อยืนยัน</span>
+      </article>
+    </section>
+
+    <section class="game-layout">
+      <aside class="coach-panel panel">
+        <div class="panel-heading">
+          <span class="panel-index">01</span>
+          <div>
+            <p class="eyebrow">LIVE CHECK</p>
+            <h2>สมการที่กำลังวาง</h2>
+          </div>
+        </div>
+
+        <div id="equationPreview" class="equation-preview empty">
+          <span class="preview-label">PREVIEW</span>
+          <strong>—</strong>
+          <small>วางเบี้ยบนกระดานเพื่อดูสมการและคะแนน</small>
+        </div>
+
+        <div class="score-preview">
+          <span>คะแนนตานี้</span>
+          <strong><b id="previewScore">0</b> แต้ม</strong>
+        </div>
+
+        <div class="status-block" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <p id="statusText">เลือกเบี้ยจากแท่น แล้วเลือกช่องบนกระดาน</p>
+        </div>
+
+        <div class="tiny-guide">
+          <p class="eyebrow">กติกาหลัก</p>
+          <ul>
+            <li>ตาแรกต้องผ่านดาวกลางกระดาน</li>
+            <li>ตาถัดไปต้องเชื่อมกับสมการเดิม</li>
+            <li>เลข 0–9 ต่อกันได้สูงสุด 3 หลัก</li>
+            <li>ใช้ครบ 8 เบี้ยในตาเดียว +40 แต้ม</li>
+          </ul>
+        </div>
+
+        <div class="turn-log-wrap">
+          <p class="eyebrow">บันทึกล่าสุด</p>
+          <ol id="turnLog" class="turn-log">
+            <li><span>ระบบ</span><b>เกมพร้อมแล้ว</b></li>
+          </ol>
+        </div>
+      </aside>
+
+      <section class="board-stage panel" aria-label="กระดาน A-Math">
+        <div class="board-header">
+          <div>
+            <p class="eyebrow">BOARD 15 × 15</p>
+            <h2>กระดานฝึกสมการ</h2>
+          </div>
+          <div class="selected-chip">
+            <span>เลือกอยู่</span>
+            <strong id="selectedTileLabel">NONE</strong>
+          </div>
+        </div>
+
+        <div class="coordinate-row" aria-hidden="true" id="coordinateRow"></div>
+        <div class="board-wrap">
+          <div class="coordinate-column" aria-hidden="true" id="coordinateColumn"></div>
+          <div id="board" class="board" role="grid" aria-label="กระดาน 15 คูณ 15"></div>
+        </div>
+
+        <p class="board-caption">
+          <span>ช่องดาวกลาง = จุดเริ่ม</span>
+          <span>สีพาสเทลบนช่องคือโบนัสคะแนน</span>
+        </p>
+      </section>
+
+      <aside class="control-panel panel">
+        <div class="panel-heading">
+          <span class="panel-index">02</span>
+          <div>
+            <p class="eyebrow">ACTIONS</p>
+            <h2>ควบคุมตาเล่น</h2>
+          </div>
+        </div>
+
+        <div class="action-stack">
+          <button id="submitButton" class="primary-button" type="button">
+            <span>ยืนยันสมการ</span><kbd>Enter</kbd>
+          </button>
+          <button id="recallButton" class="action-button" type="button">
+            <span>คืนเบี้ยทั้งหมด</span><kbd>R</kbd>
+          </button>
+          <button id="swapButton" class="action-button" type="button">
+            <span id="swapButtonLabel">สลับเบี้ย</span><kbd>S</kbd>
+          </button>
+          <button id="passButton" class="action-button danger" type="button">
+            <span>ผ่านตา</span><kbd>P</kbd>
+          </button>
+        </div>
+
+        <div class="legend-card">
+          <p class="eyebrow">โบนัสช่อง</p>
+          <div><i class="legend-swatch x2t"></i><span>×2 เบี้ย</span></div>
+          <div><i class="legend-swatch x3t"></i><span>×3 เบี้ย</span></div>
+          <div><i class="legend-swatch x2e"></i><span>×2 สมการ</span></div>
+          <div><i class="legend-swatch x3e"></i><span>×3 สมการ</span></div>
+        </div>
+
+        <div class="tip-card">
+          <span aria-hidden="true">♡</span>
+          <p>ถ้าติด ให้กดคืนเบี้ยก่อน แล้วลองเริ่มจากเครื่องหมาย = เพื่อคุมสมการให้ง่ายขึ้น</p>
+        </div>
+      </aside>
+    </section>
+
+    <section class="rack-dock panel" aria-label="แท่นเบี้ยของผู้เล่น">
+      <div class="rack-title">
+        <span class="panel-index">03</span>
+        <div>
+          <p class="eyebrow">YOUR TILES</p>
+          <h2>แท่นเบี้ย</h2>
+        </div>
+      </div>
+      <div id="rack" class="rack" role="listbox" aria-label="เบี้ยในมือ"></div>
+      <p class="rack-note">แตะเบี้ยอีกครั้งเพื่อยกเลิก หรือแตะเบี้ยบนกระดานเพื่อคืนกลับแท่น</p>
+    </section>
+  </main>
+
+  <dialog id="rulesDialog" class="modal">
+    <form method="dialog">
+      <button class="modal-close" value="close" aria-label="ปิด">×</button>
+      <p class="eyebrow">RULES / SOLO</p>
+      <h2>กติกา A‑Math ฉบับฝึกคนเดียว</h2>
+      <ol>
+        <li>เริ่มด้วยเบี้ย 8 ตัว วางให้เป็นสมการจริงในแนวนอนหรือแนวตั้ง</li>
+        <li>ตาแรกต้องผ่านดาวกลางกระดาน และตาถัดไปต้องเชื่อมกับเบี้ยเดิม</li>
+        <li>เบี้ยใหม่ในตาเดียวกันต้องอยู่แนวเดียวกัน และต้องไม่มีช่องว่างในสมการ</li>
+        <li>ทุกสมการที่เกิดขึ้นใหม่ต้องถูกต้อง รวมถึงสมการไขว้</li>
+        <li>ระบบคิด × และ ÷ ก่อน + และ − รองรับเศษส่วนแบบ exact</li>
+        <li>เลขโดด 0–9 ต่อกันได้ไม่เกิน 3 หลัก ห้ามมี 0 นำหน้า</li>
+        <li>ใช้ − นำหน้าจำนวนลบได้เฉพาะต้นนิพจน์ และจำนวนถัดไปต้องไม่ใช่ 0</li>
+        <li>เบี้ย ±, ×/÷ และ ◇ ต้องเลือกค่าเมื่อวาง และจะคงค่านั้นเมื่อยืนยัน</li>
+        <li>ช่องโบนัสมีผลเฉพาะเบี้ยที่เพิ่งวาง ถ้าใช้ครบ 8 เบี้ยในตาเดียว รับ +40 แต้ม</li>
+        <li>สลับเบี้ยได้ 1–8 ตัวเมื่อถุงเหลืออย่างน้อย 5 ตัว และนับเป็นหนึ่งตา</li>
+      </ol>
+      <button class="primary-button modal-ok" value="close">เข้าใจแล้ว</button>
+    </form>
+  </dialog>
+
+  <dialog id="wildDialog" class="modal wild-modal">
+    <form method="dialog">
+      <p class="eyebrow">CHOOSE TILE VALUE</p>
+      <h2 id="wildDialogTitle">เลือกค่าของเบี้ย</h2>
+      <div id="wildChoices" class="wild-choices"></div>
+      <button class="chip-button modal-ok" value="cancel">ยกเลิก</button>
+    </form>
+  </dialog>
+
+  <dialog id="tutorialDialog" class="modal tutorial-modal">
+    <form method="dialog">
+      <button class="modal-close" value="close" aria-label="ข้ามบทแนะนำ">×</button>
+      <p class="eyebrow">WELCOME</p>
+      <div id="tutorialTrack" class="tutorial-track">
+        <article class="tutorial-step active" data-step="0">
+          <span class="tutorial-number">01</span>
+          <h2>เลือกเบี้ยแล้ววาง</h2>
+          <p>แตะเบี้ยบนแท่นแล้วแตะช่องว่างบนกระดาน หรือจะลากเบี้ยไปวางก็ได้</p>
+        </article>
+        <article class="tutorial-step" data-step="1">
+          <span class="tutorial-number">02</span>
+          <h2>ทำให้เป็นสมการจริง</h2>
+          <p>ระบบตรวจลำดับเครื่องหมาย เลขลบ เศษส่วน เลขนำศูนย์ และสมการไขว้ให้ทันที</p>
+        </article>
+        <article class="tutorial-step" data-step="2">
+          <span class="tutorial-number">03</span>
+          <h2>เก็บคะแนนแบบนุ่ม ๆ</h2>
+          <p>วางทับช่องโบนัสเพื่อคูณคะแนน และถ้าใช้ครบ 8 เบี้ยในตาเดียวจะได้เพิ่ม 40 แต้ม</p>
+        </article>
+      </div>
+      <div class="tutorial-footer">
+        <div id="tutorialDots" class="tutorial-dots"></div>
+        <button id="tutorialNext" class="primary-button" type="button">ต่อไป</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="settingsDialog" class="modal settings-modal">
+    <form method="dialog" id="settingsForm">
+      <button class="modal-close" value="cancel" aria-label="ปิด">×</button>
+      <p class="eyebrow">PREFERENCES</p>
+      <h2>ตั้งค่าเกม</h2>
+      <label class="field"><span>ชื่อผู้เล่น</span><input id="settingPlayerName" maxlength="24" autocomplete="off"></label>
+      <label class="field"><span>เวลาต่อตา</span><select id="settingTimer"><option value="0">ไม่จำกัด</option><option value="60">1 นาที</option><option value="180">3 นาที</option><option value="300">5 นาที</option></select></label>
+      <label class="switch-row"><input id="settingSound" type="checkbox"><span>เสียงตอบสนอง</span></label>
+      <label class="switch-row"><input id="settingMotion" type="checkbox"><span>แอนิเมชันนุ่ม ๆ</span></label>
+      <label class="switch-row"><input id="settingContrast" type="checkbox"><span>คอนทราสต์สูง</span></label>
+      <label class="switch-row"><input id="settingAutoSave" type="checkbox"><span>บันทึกเกมอัตโนมัติ</span></label>
+      <button class="primary-button modal-ok" value="save">บันทึก</button>
+    </form>
+  </dialog>
+
+  <dialog id="endDialog" class="modal end-modal">
+    <form method="dialog">
+      <p class="eyebrow">SESSION COMPLETE</p>
+      <h2 id="endTitle">จบเกม</h2>
+      <div id="endSummary" class="end-summary"></div>
+      <button id="endNewGame" class="primary-button modal-ok" value="close">เริ่มเกมใหม่</button>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="game.js"></script>
+</body>
+</html>

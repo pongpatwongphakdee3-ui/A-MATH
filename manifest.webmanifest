@@ -1,0 +1,19 @@
+{
+  "name": "A-Math Solo Pastel",
+  "short_name": "A-Math Solo",
+  "description": "A pastel solo-practice A-Math game that works on desktop, phone, and tablet.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff8f1",
+  "theme_color": "#f9efe7",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
